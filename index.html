@@ -3,126 +3,269 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BillJ – Bill Generator</title>
+  <title>BillJ – Valuation Bill Generator</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
-    <h1>BillJ <span>Bill Generator</span></h1>
+    <h1>BillJ <span>Valuation Bill Generator</span></h1>
+    <span id="saveState" class="save-state">Saved</span>
   </header>
 
   <main>
-    <form id="billForm" novalidate>
-      <!-- Business details -->
-      <section class="card">
-        <h2>Your business</h2>
+    <!-- Company -->
+    <section class="card">
+      <h2>Company</h2>
+      <div class="company">
+        <div class="logo-box">
+          <img id="logoPreview" alt="Company logo" />
+          <div class="logo-actions">
+            <label class="btn small secondary file-btn">Change logo
+              <input type="file" id="logoInput" accept="image/*" hidden />
+            </label>
+            <button type="button" id="logoReset" class="btn small link">Use default</button>
+          </div>
+        </div>
         <div class="grid">
-          <label>Business name *
-            <input name="bizName" required />
+          <label class="span-2">Company name *
+            <input data-bind="company.name" required />
           </label>
-          <label>Phone
-            <input name="bizPhone" />
+          <label>Address line 1
+            <input data-bind="company.address1" />
           </label>
-          <label class="span-2">Address
-            <input name="bizAddress" />
+          <label>Address line 2
+            <input data-bind="company.address2" />
+          </label>
+          <label>Phone (T.P)
+            <input data-bind="company.phone" />
           </label>
           <label>Email
-            <input name="bizEmail" type="email" />
+            <input data-bind="company.email" />
+          </label>
+          <label>Format No
+            <input data-bind="company.formatNo" />
           </label>
           <label>Currency
-            <input name="currency" value="LKR" />
+            <input data-bind="company.currency" />
           </label>
         </div>
-        <label class="inline"><input type="checkbox" id="rememberBiz" checked /> Remember business details on this computer</label>
-      </section>
+      </div>
+    </section>
 
-      <!-- Bill + customer -->
-      <section class="card">
-        <h2>Bill &amp; customer</h2>
-        <div class="grid">
-          <label>Bill number *
-            <input name="billNo" required />
-          </label>
-          <label>Date *
-            <input name="billDate" type="date" required />
-          </label>
-          <label>Customer name *
-            <input name="custName" required />
-          </label>
-          <label>Customer phone
-            <input name="custPhone" />
-          </label>
-          <label class="span-2">Customer address
-            <input name="custAddress" />
-          </label>
+    <!-- Valuation -->
+    <section class="card">
+      <h2>Valuation details</h2>
+      <div class="grid g4">
+        <label>Valuation No *
+          <input data-bind="val.no" required placeholder="1, 2 … or Final" />
+        </label>
+        <label>Bill date *
+          <input data-bind="val.date" type="date" required />
+        </label>
+        <label>Work done up to
+          <input data-bind="val.workDoneUpTo" type="date" />
+        </label>
+        <label>VAT (%)
+          <input data-bind="val.vatPct" type="number" step="0.01" min="0" />
+        </label>
+        <label class="span-2">Project *
+          <input data-bind="val.project" required />
+        </label>
+        <label class="span-2">Client *
+          <input data-bind="val.client" required />
+        </label>
+        <label>Contract value
+          <input data-bind="val.contractValue" type="number" step="0.01" placeholder="Blank = adjusted value with VAT" />
+        </label>
+        <label>Original contract value
+          <input data-bind="val.originalValue" type="number" step="0.01" />
+        </label>
+        <label>Additions
+          <input data-bind="val.additions" type="number" step="0.01" />
+        </label>
+        <label>Omissions
+          <input data-bind="val.omissions" type="number" step="0.01" />
+        </label>
+        <label>Commencement date
+          <input data-bind="val.commencement" type="date" />
+        </label>
+        <label>Original completion date
+          <input data-bind="val.originalCompletion" type="date" />
+        </label>
+        <label>Extension of time
+          <input data-bind="val.extension" placeholder="e.g. 30 days" />
+        </label>
+        <label>Revised completion date
+          <input data-bind="val.revisedCompletion" type="date" />
+        </label>
+      </div>
+      <dl class="calc-line" id="valCalc"></dl>
+    </section>
+
+    <!-- Bills -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Bills (BOQ)</h2>
+        <div class="row-gap">
+          <button type="button" id="importExcel" class="btn secondary">Import bill from Excel</button>
+          <button type="button" id="addBill" class="btn secondary">+ Add bill</button>
         </div>
-      </section>
+      </div>
+      <p class="hint">Each bill prints as its own bill sheet. "Work done" bills add to line A, "Extra work / variation" bills add to line B of the invoice. Amount = (Previous + This) × Rate.</p>
+      <div id="bills"></div>
+    </section>
 
-      <!-- Items -->
-      <section class="card">
-        <h2>Items</h2>
+    <!-- Invoice summary -->
+    <section class="card">
+      <h2>Invoice summary</h2>
+      <div class="summary-layout">
+        <div>
+          <table class="adj">
+            <thead>
+              <tr><th></th><th>Previous</th><th>Current</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Materials at site</td>
+                <td><input data-bind="sum.materials.prev" type="number" step="0.01" /></td>
+                <td><input data-bind="sum.materials.cur" type="number" step="0.01" /></td></tr>
+              <tr><td>Price variation</td>
+                <td><input data-bind="sum.priceVar.prev" type="number" step="0.01" /></td>
+                <td><input data-bind="sum.priceVar.cur" type="number" step="0.01" /></td></tr>
+              <tr><td>Recovery of advance payment</td>
+                <td><input data-bind="sum.advance.prev" type="number" step="0.01" /></td>
+                <td><input data-bind="sum.advance.cur" type="number" step="0.01" /></td></tr>
+              <tr><td>Previous payments</td>
+                <td><input data-bind="sum.prevPayments.prev" type="number" step="0.01" /></td>
+                <td><input data-bind="sum.prevPayments.cur" type="number" step="0.01" /></td></tr>
+              <tr><td>Others – discount</td>
+                <td><input data-bind="sum.others.prev" type="number" step="0.01" /></td>
+                <td><input data-bind="sum.others.cur" type="number" step="0.01" /></td></tr>
+            </tbody>
+          </table>
+          <div class="grid g3 mt">
+            <label>Discount (%)
+              <input data-bind="sum.discountPct" type="number" step="0.01" min="0" />
+            </label>
+            <label>Retention (%)
+              <input data-bind="sum.retentionPct" type="number" step="0.01" min="0" />
+            </label>
+            <label>Amount in words from
+              <select data-bind="sum.wordsFrom">
+                <option value="cur">Current column</option>
+                <option value="cum">Cumulative column</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="preview-wrap">
+          <table class="preview" id="summaryPreview"></table>
+          <p class="words" id="wordsPreview"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Signature -->
+    <section class="card">
+      <h2>Signature</h2>
+      <div class="sig-row">
+        <div class="sig-box"><img id="sigPreview" alt="" /><span id="sigEmpty">No signature</span></div>
+        <div class="row-gap">
+          <label class="btn small secondary file-btn">Upload signature
+            <input type="file" id="sigInput" accept="image/*" hidden />
+          </label>
+          <button type="button" id="sigClear" class="btn small link">Remove</button>
+        </div>
+        <label class="inline"><input type="checkbox" data-bind="opt.computerNote" /> Print "This is a computer generated document…" note</label>
+      </div>
+      <p class="hint">The signature stays only in this browser. It is not uploaded anywhere.</p>
+    </section>
+
+    <p id="formError" class="error" role="alert" hidden></p>
+
+    <div class="actions">
+      <div class="row-gap">
+        <button type="button" id="exportData" class="btn secondary">Save as file</button>
+        <label class="btn secondary file-btn">Open file
+          <input type="file" id="importData" accept=".json,application/json" hidden />
+        </label>
+        <button type="button" id="nextValuation" class="btn secondary">Start next valuation</button>
+        <button type="button" id="newProject" class="btn secondary danger-text">New project</button>
+      </div>
+      <button type="button" id="generate" class="btn primary">Generate PDF</button>
+    </div>
+  </main>
+
+  <!-- Excel import dialog -->
+  <dialog id="xlDialog">
+    <form method="dialog" class="dlg">
+      <h3>Import bill from Excel</h3>
+      <p class="hint">Pick the bill sheet. Expected columns: A Item No, B Description, C Unit, D BOQ Qty, E Rate, F Previous, G This, J Remark.</p>
+      <label>Sheet
+        <select id="xlSheet"></select>
+      </label>
+      <label>Bill type
+        <select id="xlType">
+          <option value="work">Work done</option>
+          <option value="variation">Extra work / variation</option>
+        </select>
+      </label>
+      <p id="xlInfo" class="hint"></p>
+      <div class="actions">
+        <button value="cancel" class="btn secondary">Cancel</button>
+        <button value="ok" id="xlOk" class="btn primary">Import</button>
+      </div>
+    </form>
+  </dialog>
+  <input type="file" id="xlInput" accept=".xlsx,.xls,.xlsm" hidden />
+
+  <template id="billTpl">
+    <div class="bill">
+      <div class="bill-head">
+        <label>Bill No <input class="b-no" /></label>
+        <label class="grow">Description <input class="b-name" placeholder="e.g. Civil Works" /></label>
+        <label class="grow">Sheet title <input class="b-title" placeholder="e.g. BILL SHEET - CEB" /></label>
+        <label>Type
+          <select class="b-type">
+            <option value="work">Work done</option>
+            <option value="variation">Extra work / variation</option>
+          </select>
+        </label>
+        <button type="button" class="btn small link danger-text b-remove">Remove bill</button>
+      </div>
+      <div class="table-scroll">
         <table class="items">
           <thead>
             <tr>
-              <th>#</th>
-              <th class="desc">Description *</th>
-              <th>Qty *</th>
-              <th>Unit price *</th>
-              <th>Amount</th>
+              <th class="c-no">Item No</th>
+              <th class="c-desc">Description</th>
+              <th class="c-unit">Unit</th>
+              <th class="c-num">BOQ Qty</th>
+              <th class="c-num">Rate</th>
+              <th class="c-num">Previous</th>
+              <th class="c-num">This</th>
+              <th class="c-num">Cumulative</th>
+              <th class="c-amt">Amount</th>
+              <th class="c-rem">Remark</th>
               <th></th>
             </tr>
           </thead>
-          <tbody id="itemRows"></tbody>
+          <tbody></tbody>
+          <tfoot>
+            <tr><td colspan="8" class="t-label">Bill total</td><td class="b-total c-amt">0.00</td><td colspan="2"></td></tr>
+          </tfoot>
         </table>
-        <button type="button" id="addItem" class="btn secondary">+ Add item</button>
-      </section>
-
-      <!-- Totals -->
-      <section class="card">
-        <h2>Totals</h2>
-        <div class="totals-wrap">
-          <div class="grid">
-            <label>Discount (%)
-              <input name="discountPct" type="number" min="0" max="100" step="0.01" value="0" />
-            </label>
-            <label>Tax / VAT (%)
-              <input name="taxPct" type="number" min="0" max="100" step="0.01" value="0" />
-            </label>
-            <label class="span-2">Notes
-              <textarea name="notes" rows="2" placeholder="e.g. Thank you for your business!"></textarea>
-            </label>
-          </div>
-          <dl class="summary">
-            <dt>Subtotal</dt><dd id="sumSubtotal">0.00</dd>
-            <dt>Discount</dt><dd id="sumDiscount">0.00</dd>
-            <dt>Tax</dt><dd id="sumTax">0.00</dd>
-            <dt class="grand">Total</dt><dd id="sumTotal" class="grand">0.00</dd>
-          </dl>
-        </div>
-      </section>
-
-      <p id="formError" class="error" role="alert" hidden></p>
-
-      <div class="actions">
-        <button type="button" id="resetBtn" class="btn secondary">New bill</button>
-        <button type="submit" class="btn primary">Generate PDF</button>
       </div>
-    </form>
-  </main>
-
-  <template id="itemRowTpl">
-    <tr>
-      <td class="idx"></td>
-      <td><input class="i-desc" required /></td>
-      <td><input class="i-qty" type="number" min="0" step="any" value="1" required /></td>
-      <td><input class="i-price" type="number" min="0" step="0.01" required /></td>
-      <td class="i-amount">0.00</td>
-      <td><button type="button" class="remove" title="Remove item" aria-label="Remove item">&times;</button></td>
-    </tr>
+      <div class="row-gap">
+        <button type="button" class="btn small secondary b-add-item">+ Item</button>
+        <button type="button" class="btn small secondary b-add-head">+ Heading</button>
+      </div>
+    </div>
   </template>
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="assets/logo.js"></script>
   <script src="app.js"></script>
+  <script src="pdf.js"></script>
 </body>
 </html>
