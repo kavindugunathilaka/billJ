@@ -53,8 +53,12 @@
         discountPct: "", retentionPct: "", wordsFrom: "cur",
       },
       opt: { computerNote: true },
+      receipt: blankReceipt(),
       signature: "",
     };
+  }
+  function blankReceipt() {
+    return { no: "1", date: today(), from: "", amount: "", method: "Cash", ref: "", bank: "", forText: "", showBalance: true };
   }
 
   let state = load() || freshState();
@@ -112,6 +116,7 @@
       val: { ...base.val, ...(s.val || {}) },
       sum: { ...base.sum, ...(s.sum || {}) },
       opt: { ...base.opt, ...(s.opt || {}) },
+      receipt: { ...base.receipt, ...(s.receipt || {}) },
       signature: s.signature || "",
       bills: Array.isArray(s.bills) && s.bills.length ? s.bills : base.bills,
     };
@@ -262,6 +267,27 @@
       ["R", "NET PAYABLE AMOUNT (P + Q)", S.R, "grand"]
     );
     return lines;
+  }
+
+  // Net payable (line R) from the column chosen for "amount in words".
+  function invoiceAmount(S) {
+    S = S || summary();
+    return round2(S.R[state.sum.wordsFrom === "cum" ? "cum" : "cur"]);
+  }
+
+  function receiptInfo() {
+    const r = state.receipt;
+    const v = state.val;
+    const amount = round2(num(r.amount));
+    const invoice = invoiceAmount();
+    return {
+      from: String(r.from || "").trim() || v.client,
+      forText: String(r.forText || "").trim() ||
+        `Valuation No ${v.no}${v.project ? " - " + v.project : ""}`,
+      amount,
+      invoice,
+      balance: round2(invoice - amount),
+    };
   }
 
   function timeElapsedPct() {
@@ -490,7 +516,23 @@
     $("#summaryPreview").innerHTML =
       `<thead><tr><th></th><th></th><th>Previous</th><th>Current</th><th>Cumulative</th></tr></thead><tbody>${rows.join("")}</tbody>`;
     $("#wordsPreview").innerHTML = `<b>Amount in words:</b> ${amountInWords(S.R[state.sum.wordsFrom === "cum" ? "cum" : "cur"])}`;
+
+    // receipt
+    const ri = receiptInfo();
+    $("#receiptCalc").innerHTML = [
+      ["Invoice net payable", money(ri.invoice)],
+      ["Received", money(ri.amount)],
+      ["Balance due", money(ri.balance)],
+      ["In words", ri.amount ? amountInWords(ri.amount) : "–"],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
   }
+
+  $("#useNetPayable").addEventListener("click", () => {
+    state.receipt.amount = String(invoiceAmount());
+    bindFields();
+    refreshTotals();
+    save();
+  });
 
   // ---------------------------------------------------------------- images
   function readImage(file, maxSize) {
@@ -607,6 +649,10 @@
     const n = parseInt(state.val.no, 10);
     if (String(n) === String(state.val.no).trim()) state.val.no = String(n + 1);
     state.val.date = today();
+    // next receipt: bump a trailing number (e.g. "R-007" -> "R-008"), clear the payment
+    const rc = state.receipt;
+    rc.no = String(rc.no || "").replace(/(\d+)(?!.*\d)/, (d) => String(+d + 1).padStart(d.length, "0")) || "1";
+    Object.assign(rc, { date: today(), amount: "", ref: "", bank: "", forText: "" });
     renderAll();
     save();
   });
@@ -833,6 +879,39 @@
     doc.save(name);
   });
 
+  function validateReceipt() {
+    document.querySelectorAll(".invalid").forEach((el) => el.classList.remove("invalid"));
+    const bad = [];
+    const need = (p, ok) => { if (!ok) bad.push(document.querySelector(`[data-bind="${p}"]`)); };
+    need("company.name", String(state.company.name).trim());
+    need("receipt.no", String(state.receipt.no).trim());
+    need("receipt.date", state.receipt.date);
+    need("receipt.amount", num(state.receipt.amount) > 0);
+    if (!String(state.receipt.from).trim() && !String(state.val.client).trim()) {
+      bad.push(document.querySelector('[data-bind="receipt.from"]'), document.querySelector('[data-bind="val.client"]'));
+    }
+    bad.forEach((el) => el && el.classList.add("invalid"));
+    if (bad.length) {
+      errorEl.textContent = "Please fill in the highlighted receipt fields: receipt no, date, amount received (more than 0), and who paid (Received from or Client).";
+      errorEl.hidden = false;
+      bad.find(Boolean).focus();
+      return false;
+    }
+    errorEl.hidden = true;
+    return true;
+  }
+
+  $("#generateReceipt").addEventListener("click", () => {
+    if (!validateReceipt()) return;
+    if (!window.jspdf || !window.jspdf.jsPDF || !window.BillJPdf) {
+      errorEl.textContent = "The PDF library could not load. Check the internet connection and reload the page.";
+      errorEl.hidden = false;
+      return;
+    }
+    const doc = window.BillJPdf.buildReceipt(api);
+    doc.save(`Receipt-${safeName(state.receipt.no) || "x"}-${safeName(state.val.project) || "payment"}.pdf`);
+  });
+
   // ---------------------------------------------------------------- init
   function renderAll() {
     bindFields();
@@ -844,6 +923,7 @@
     get state() { return state; },
     rowCalc, billTotals, adjustedContract, summary, summaryLines,
     timeElapsedPct, financialPct, amountInWords, money, moneyOrDash, num, fmtDate, logoSrc,
+    invoiceAmount, receiptInfo,
   };
   window.BillJ = api;
 

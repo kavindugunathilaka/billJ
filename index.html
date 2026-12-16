@@ -180,6 +180,48 @@
       <p class="hint">The signature stays only in this browser. It is not uploaded anywhere.</p>
     </section>
 
+    <!-- Payment receipt -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Payment receipt</h2>
+        <button type="button" id="useNetPayable" class="btn small secondary">Use invoice net payable amount</button>
+      </div>
+      <p class="hint">Fill this in when the client pays, then click “Generate Receipt PDF”. Project and client come from the valuation details above.</p>
+      <div class="grid g4">
+        <label>Receipt No *
+          <input data-bind="receipt.no" />
+        </label>
+        <label>Receipt date *
+          <input data-bind="receipt.date" type="date" />
+        </label>
+        <label class="span-2">Received from
+          <input data-bind="receipt.from" placeholder="Blank = client name" />
+        </label>
+        <label>Amount received *
+          <input data-bind="receipt.amount" type="number" step="0.01" min="0" />
+        </label>
+        <label>Payment method
+          <select data-bind="receipt.method">
+            <option>Cash</option>
+            <option>Cheque</option>
+            <option>Bank transfer</option>
+            <option>Online payment</option>
+          </select>
+        </label>
+        <label>Cheque / reference No
+          <input data-bind="receipt.ref" />
+        </label>
+        <label>Bank
+          <input data-bind="receipt.bank" />
+        </label>
+        <label class="span-2">Being payment for
+          <input data-bind="receipt.forText" placeholder="Blank = Valuation No … of the project" />
+        </label>
+        <label class="inline span-2"><input type="checkbox" data-bind="receipt.showBalance" /> Show invoice amount and balance due on the receipt</label>
+      </div>
+      <dl class="calc-line" id="receiptCalc"></dl>
+    </section>
+
     <p id="formError" class="error" role="alert" hidden></p>
 
     <div class="actions">
@@ -191,7 +233,10 @@
         <button type="button" id="nextValuation" class="btn secondary">Start next valuation</button>
         <button type="button" id="newProject" class="btn secondary danger-text">New project</button>
       </div>
-      <button type="button" id="generate" class="btn primary">Generate PDF</button>
+      <div class="row-gap">
+        <button type="button" id="generateReceipt" class="btn primary alt">Generate Receipt PDF</button>
+        <button type="button" id="generate" class="btn primary">Generate Invoice PDF</button>
+      </div>
     </div>
   </main>
 

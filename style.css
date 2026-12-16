@@ -193,6 +193,8 @@ table.preview tr.grand td { background: #fff3eb; font-weight: 700; }
 .btn.small { padding: 5px 10px; font-size: .82rem; }
 .btn.primary { background: var(--primary); color: #fff; font-weight: 600; padding: 11px 22px; }
 .btn.primary:hover { background: var(--primary-hover); }
+.btn.primary.alt { background: var(--dark); }
+.btn.primary.alt:hover { background: #1f2126; }
 .btn.secondary { background: #fff; border-color: var(--border); }
 .btn.secondary:hover { background: #eef0f3; }
 .btn.link { background: none; border: none; color: var(--muted); text-decoration: underline; }

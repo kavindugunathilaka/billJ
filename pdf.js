@@ -409,5 +409,124 @@
     return doc;
   }
 
-  window.BillJPdf = { build };
+  // ------------------------------------------------------------------ payment receipt
+  function buildReceipt(A) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const st = A.state;
+    const c = st.company;
+    const rc = st.receipt;
+    const ri = A.receiptInfo();
+    const cur = c.currency || "LKR";
+    const L = 15, R = 195, W = R - L;
+    doc.setProperties({ title: `Payment Receipt ${rc.no}`, creator: "BillJ" });
+    doc.setDrawColor(0);
+    doc.setLineWidth(LINE);
+
+    // header (same style as the invoice)
+    drawImage(doc, A.logoSrc(), 22, 22, 30, 30);
+    setText(doc, 13, "bold");
+    doc.text(c.name || "", 105, 26, { align: "center" });
+    setText(doc, 10.5, "bold");
+    const addr = [c.address1, c.address2].filter(Boolean).join(" ").toUpperCase();
+    if (addr) doc.text(addr, 105, 31.5, { align: "center" });
+    setText(doc, 10, "normal");
+    if (c.phone) doc.text("T.P : " + c.phone, 105, 36.5, { align: "center" });
+    if (c.email) doc.text("Email: " + c.email, 105, 41.5, { align: "center" });
+
+    setText(doc, 13, "bold");
+    doc.text("PAYMENT RECEIPT", 105, 51, { align: "center" });
+    const tw = doc.getTextWidth("PAYMENT RECEIPT");
+    doc.setLineWidth(0.4);
+    doc.line(105 - tw / 2, 52.2, 105 + tw / 2, 52.2);
+    doc.setLineWidth(LINE);
+
+    // receipt no / date box
+    const bx = 135, bw = 55, rh = 7, by = 57;
+    doc.rect(bx, by, bw, rh * 2);
+    doc.line(bx, by + rh, bx + bw, by + rh);
+    doc.line(bx + 24, by, bx + 24, by + rh * 2);
+    setText(doc, 10, "bold");
+    doc.text("Receipt No :", bx + 1.5, by + 4.8);
+    doc.text("Date :", bx + 1.5, by + rh + 4.8);
+    doc.text(String(rc.no || ""), bx + 24 + (bw - 24) / 2, by + 4.8, { align: "center" });
+    doc.text(A.fmtDate(rc.date), bx + 24 + (bw - 24) / 2, by + rh + 4.8, { align: "center" });
+
+    // body lines with dotted underline
+    let y = by + rh * 2 + 12;
+    const lx = 22, vx = 72, vEnd = R - 7;
+    function line(label, value, bold) {
+      setText(doc, 10.5, "normal");
+      doc.text(label, lx, y);
+      setText(doc, 10.5, bold ? "bold" : "normal");
+      const lines = doc.splitTextToSize(String(value || ""), vEnd - vx - 2);
+      lines.forEach((t, i) => {
+        doc.text(t, vx + 1, y + i * 7);
+        doc.setLineDashPattern([0.5, 0.8], 0);
+        doc.line(vx, y + i * 7 + 1.3, vEnd, y + i * 7 + 1.3);
+        doc.setLineDashPattern([], 0);
+      });
+      y += Math.max(1, lines.length) * 7 + 3;
+    }
+
+    line("Received with thanks from", ri.from, true);
+    if (st.val.project) line("Project", st.val.project);
+    line("The sum of", A.amountInWords(ri.amount), true);
+    line("Being payment for", ri.forText);
+    const method = (rc.method || "") + (rc.ref ? (rc.method === "Cheque" ? " No: " : " - Ref No: ") + rc.ref : "");
+    const pay = [method, rc.bank ? "Bank: " + rc.bank : ""].filter(Boolean).join("    ");
+    line("Payment method", pay);
+
+    // amount box
+    y += 3;
+    setText(doc, 9, "bold");
+    doc.text("AMOUNT", lx, y);
+    doc.setLineWidth(0.6);
+    doc.rect(lx, y + 2, 72, 13);
+    doc.setLineWidth(LINE);
+    setText(doc, 14, "bold");
+    doc.text(`${cur} ${A.money(ri.amount)}`, lx + 36, y + 10.6, { align: "center" });
+
+    // invoice / balance
+    if (rc.showBalance && ri.invoice > 0) {
+      doc.autoTable({
+        startY: y + 2,
+        margin: { left: 112, right: 210 - (R - 5) },
+        body: [
+          ["Invoice amount (net payable)", A.money(ri.invoice)],
+          ["Amount received", A.money(ri.amount)],
+          [{ content: "Balance due", styles: { fontStyle: "bold" } }, { content: A.money(ri.balance), styles: { fontStyle: "bold" } }],
+        ],
+        theme: "grid",
+        styles: { font: FONT, fontSize: 9.5, textColor: 0, lineColor: 0, lineWidth: 0.2, cellPadding: 1.4 },
+        columnStyles: { 0: { cellWidth: 46 }, 1: { cellWidth: 32, halign: "right" } },
+      });
+    }
+
+    // signature
+    let sy = Math.max(y + 40, (doc.lastAutoTable && doc.lastAutoTable.finalY || 0) + 26);
+    if (st.signature) drawImage(doc, st.signature, 130, sy - 17, 45, 15, "center");
+    doc.setLineDashPattern([0.6, 0.8], 0);
+    doc.line(125, sy, 185, sy);
+    doc.setLineDashPattern([], 0);
+    setText(doc, 10, "bold");
+    doc.text("Authorized Signature", 155, sy + 5, { align: "center" });
+    setText(doc, 9, "normal");
+    doc.text("For " + (c.name || ""), 155, sy + 9.5, { align: "center" });
+
+    let bottom = sy + 14;
+    if (st.opt.computerNote) {
+      setText(doc, 9, "normal");
+      doc.text("This is a computer generated document therefore signature is not required.", lx, bottom + 2);
+      bottom += 6;
+    }
+
+    // outer border around the whole receipt
+    doc.setLineWidth(0.6);
+    doc.rect(L, 15, W, bottom - 15);
+    doc.setLineWidth(LINE);
+    return doc;
+  }
+
+  window.BillJPdf = { build, buildReceipt };
 })();
